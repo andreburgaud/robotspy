@@ -339,6 +339,13 @@ class RobotsParser:
             elif token.type == TokenType.SITEMAP:
                 self._sitemaps.append(token.value)
             else:
+                # A malformed User-agent header still ends the previous group.
+                # Ignore its rules until a valid agent starts another group.
+                if re.match(r"^user-agent\s*:", token.value, re.IGNORECASE):
+                    self.update_rules(current_agents, current_rules)
+                    current_agents = []
+                    current_rules = []
+                    state = State.BEGIN
                 # Unprocessed or unexpected token
                 self._warnings.append(
                     (

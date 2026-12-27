@@ -48,3 +48,30 @@ path_pattern_data = (
 @pytest.mark.parametrize('path,pattern,expected', path_pattern_data)
 def test_startswith_pattern(path, pattern, expected):
     assert robots.RobotsParser.startswith_pattern(path, pattern) is expected
+
+
+@pytest.mark.parametrize('header', ['User-agent: 5emeRue', 'USER-AGENT :', 'User-agent: /bot'])
+def test_invalid_agent_ends_previous_group(header):
+    parser = robots.RobotsParser.from_string(f"""
+        User-agent: *
+        Disallow: /internal
+        {header}
+        Allow: /internal/public
+        Disallow: /
+        User-agent: Other
+        Disallow: /other
+    """)
+    assert parser.can_fetch('*', '/foo')
+    assert not parser.can_fetch('*', '/internal/public')
+    assert not parser.can_fetch('Other', '/other')
+    assert parser.warnings[0][0] == 'line 4'
+
+
+def test_unknown_directive_does_not_end_group():
+    parser = robots.RobotsParser.from_string("""
+        User-agent: *
+        Disallow: /internal
+        X-Extension: unknown
+        Disallow: /other
+    """)
+    assert not parser.can_fetch('*', '/other')
